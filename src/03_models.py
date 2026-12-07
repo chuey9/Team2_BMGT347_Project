@@ -20,6 +20,10 @@ Direction models (target fwd_up):
   rf_clf     random forest classifier
   gb_clf     gradient boosting classifier
 
+Relative direction models (target fwd_beat_med, did the stock beat the median stock?):
+  coin_flip  benchmark: 50%
+  logit_rel, rf_clf_rel, gb_clf_rel  (same models, relative target)
+
 Inputs : data/processed/weekly_panel.csv
 Outputs: data/processed/predictions.csv
          outputs/tables/return_forecast_accuracy.csv
@@ -104,10 +108,20 @@ def main():
             m.fit(Xtr, train["fwd_up"])
             test[name] = m.predict_proba(Xte)[:, 1]
 
+        # Relative direction: probability the stock beats that week's median stock.
+        for name, m in classifiers().items():
+            m.fit(Xtr, train["fwd_beat_med"])
+            test[name + "_rel"] = m.predict_proba(Xte)[:, 1]
+
         out.append(test)
 
     pred = pd.concat(out, ignore_index=True)
-    pred.to_csv(PRED_OUT, index=False)
+    # Save only IDs, outcomes and predictions (features are already in weekly_panel.csv),
+    # rounded to 6 significant digits, to keep the file under GitHub's upload limit.
+    keep = ["signal_date", "entry_date", "exit_date", "ticker", "fwd_ret", "fwd_up", "fwd_beat_med",
+            "hist_avg", "ols", "rf", "gb", "always_up", "logit", "rf_clf", "gb_clf",
+            "logit_rel", "rf_clf_rel", "gb_clf_rel"]
+    pred[keep].to_csv(PRED_OUT, index=False, float_format="%.6g")
 
     # ---------------------------------------------------- return accuracy
     y = pred["fwd_ret"]
@@ -128,17 +142,28 @@ def main():
     ret_tab.to_csv(os.path.join(TABLES, "return_forecast_accuracy.csv"), index=False)
 
     # ------------------------------------------------- direction accuracy
-    up = pred["fwd_up"]
+    # Relative-direction models are scored by ranking within each week: the top half
+    # of predicted probabilities is called "beats median". This keeps the call rate
+    # at ~50% so accuracy is comparable to a coin flip.
+    rank_call = lambda col: (pred.groupby("signal_date")[col].rank(pct=True) > 0.5).astype(int)
     rows = []
-    for name in ["always_up", "logit", "rf_clf", "gb_clf"]:
-        call = (pred[name] > 0.5).astype(int)
-        tp = ((call == 1) & (up == 1)).sum()
+    specs = [("fwd_up", n, (pred[n] > 0.5).astype(int)) for n in ["always_up", "logit", "rf_clf", "gb_clf"]]
+    specs += [("fwd_beat_med", "coin_flip", None)]
+    specs += [("fwd_beat_med", n + "_rel", rank_call(n + "_rel")) for n in ["logit", "rf_clf", "gb_clf"]]
+    for target, name, call in specs:
+        y_t = pred[target]
+        if call is None:  # coin flip benchmark: expected accuracy is 50%
+            rows.append({"target": target, "model": name, "accuracy": 0.5, "AUC": 0.5,
+                         "precision": y_t.mean(), "share_predicted_1": 0.5})
+            continue
+        tp = ((call == 1) & (y_t == 1)).sum()
         rows.append({
+            "target": target,
             "model": name,
-            "accuracy": (call == up).mean(),
-            "AUC": roc_auc_score(up, pred[name]) if pred[name].nunique() > 1 else 0.5,
-            "precision_up": tp / max(call.sum(), 1),
-            "share_predicted_up": call.mean(),
+            "accuracy": (call == y_t).mean(),
+            "AUC": roc_auc_score(y_t, pred[name]) if pred[name].nunique() > 1 else 0.5,
+            "precision": tp / max(call.sum(), 1),
+            "share_predicted_1": call.mean(),
         })
     dir_tab = pd.DataFrame(rows)
     dir_tab.to_csv(os.path.join(TABLES, "direction_forecast_accuracy.csv"), index=False)
@@ -150,6 +175,9 @@ def main():
         "logit_acc": ((g["logit"] > 0.5) == g["fwd_up"]).mean(),
         "rf_clf_acc": ((g["rf_clf"] > 0.5) == g["fwd_up"]).mean(),
         "gb_clf_acc": ((g["gb_clf"] > 0.5) == g["fwd_up"]).mean(),
+        "logit_rel_AUC": roc_auc_score(g["fwd_beat_med"], g["logit_rel"]),
+        "rf_rel_AUC": roc_auc_score(g["fwd_beat_med"], g["rf_clf_rel"]),
+        "gb_rel_AUC": roc_auc_score(g["fwd_beat_med"], g["gb_clf_rel"]),
         "ols_R2": 1 - ((g["fwd_ret"] - g["ols"]) ** 2).sum() / ((g["fwd_ret"] - g["hist_avg"]) ** 2).sum(),
         "rf_R2": 1 - ((g["fwd_ret"] - g["rf"]) ** 2).sum() / ((g["fwd_ret"] - g["hist_avg"]) ** 2).sum(),
         "gb_R2": 1 - ((g["fwd_ret"] - g["gb"]) ** 2).sum() / ((g["fwd_ret"] - g["hist_avg"]) ** 2).sum(),

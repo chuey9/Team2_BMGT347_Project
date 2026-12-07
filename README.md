@@ -28,7 +28,7 @@ Features use data through Friday's close. We trade at Monday's close and hold un
 | `vol_21d`, `vol_63d` | 1-month and 3-month annualized volatility |
 | `volume_chg` | Last week's average volume relative to the 50-day average |
 
-Targets: `fwd_ret` (next Monday-to-Monday return) and `fwd_up` (1 if that return is positive).
+Targets: `fwd_ret` (next Monday-to-Monday return), `fwd_up` (1 if that return is positive), and `fwd_beat_med` (1 if the stock beat that week's median stock).
 
 ## Methodology
 
@@ -36,6 +36,7 @@ Expanding-window out-of-sample forecasts starting in 2015 (initial training wind
 
 - **Return models:** historical average and OLS (benchmarks) vs. random forest and gradient boosting
 - **Direction models:** always-up and logistic regression (benchmarks) vs. random forest and gradient boosting classifiers
+- **Relative direction models:** coin flip and logistic regression (benchmarks) vs. random forest and gradient boosting classifiers, predicting whether a stock beats the weekly median
 - **Strategy:** each week, hold the 5 stocks with the highest predicted return, equally weighted; compared with an equal-weighted portfolio of all stocks and SPY
 
 ## Repository structure
@@ -58,6 +59,7 @@ docs/                  proposal, presentation, AI workflow log
 pip install -r requirements.txt
 python src/01_download_data.py
 python src/02_build_weekly_panel.py
+python src/03_models.py
 ```
 
 Run from the repository root. Step 1 needs internet access; later steps read the saved files.

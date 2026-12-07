@@ -14,6 +14,10 @@ If Monday is a holiday, the entry/exit moves to Tuesday; if Friday is a
 holiday, the signal date moves to Thursday.
 
 Inputs : data/raw/prices_daily.csv, data/raw/volume_daily.csv
+Targets: fwd_ret       next Monday-to-Monday return
+         fwd_up        1 if fwd_ret > 0 (absolute direction)
+         fwd_beat_med  1 if fwd_ret beats that week's median stock (relative direction)
+
 Outputs: data/processed/weekly_panel.csv  (one row per stock per week)
          data/processed/spy_weekly.csv    (SPY benchmark on the same schedule)
 """
@@ -102,7 +106,11 @@ def main():
     before = len(panel)
     panel = panel.dropna(subset=FEATURES + ["fwd_ret"]).copy()
     panel["fwd_up"] = (panel["fwd_ret"] > 0).astype(int)
-    cols = ["signal_date", "entry_date", "exit_date", "ticker"] + FEATURES + ["fwd_ret", "fwd_up"]
+    # Relative direction: did the stock beat the median stock that week?
+    # Removes the market-wide move, so it measures stock picking (base rate ~50%).
+    week_median = panel.groupby("signal_date")["fwd_ret"].transform("median")
+    panel["fwd_beat_med"] = (panel["fwd_ret"] > week_median).astype(int)
+    cols = ["signal_date", "entry_date", "exit_date", "ticker"] + FEATURES + ["fwd_ret", "fwd_up", "fwd_beat_med"]
     panel = panel[cols].sort_values(["signal_date", "ticker"]).reset_index(drop=True)
 
     # ------------------------------------------------------------ checks
@@ -121,6 +129,7 @@ def main():
     print(f"Stocks per week: min {per_wk.min()}, max {per_wk.max()}")
     print(f"Rows dropped for incomplete features/target: {before - len(panel):,}")
     print(f"Share of up weeks (fwd_up = 1): {panel['fwd_up'].mean():.3f}")
+    print(f"Share beating the weekly median (fwd_beat_med = 1): {panel['fwd_beat_med'].mean():.3f}")
     print(f"Mean weekly fwd return: {panel['fwd_ret'].mean():.4f}, std {panel['fwd_ret'].std():.4f}")
     days = panel.drop_duplicates("signal_date")
     print("Signal weekdays:", days["signal_date"].dt.day_name().value_counts().to_dict())
