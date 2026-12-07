@@ -1,6 +1,7 @@
 # ML Stock Return Forecasting: BMGT347 Team 2
 
 **Team:** Ryan Saitta (team lead), Conor Huey, Ryan Thompson, Rick Sun
+
 **Course:** BMGT347 Quantitative Financial Analysis, Professor Gao, University of Maryland, Fall 2026
 
 ## Research question
