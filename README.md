@@ -43,14 +43,17 @@ Expanding-window out-of-sample forecasts starting in 2015 (initial training wind
 
 ```
 data/
-  tickers.csv          S&P 100 ticker list
-  raw/                 daily prices, volume, coverage report (from step 1)
-  processed/           weekly panel and SPY benchmark (from step 2)
+  tickers.csv              S&P 100 ticker list
+  raw/                     daily prices, volume, coverage report (step 1)
+  processed/               weekly panel, SPY benchmark (step 2), model predictions (step 3)
 src/
   01_download_data.py      downloads raw data from Yahoo Finance
   02_build_weekly_panel.py builds weekly features and targets
-outputs/               figures and tables
-docs/                  proposal, presentation, AI workflow log
+  03_models.py             expanding-window forecasts and accuracy tables
+outputs/
+  tables/                  forecast accuracy, accuracy by year, feature importance
+docs/
+  backtest_plan.md         step 4 backtest specification
 ```
 
 ## How to reproduce
