@@ -1,6 +1,12 @@
-pandas>=2.0
+# Saved-data analysis and optional Yahoo Finance refresh
+pandas>=2.1
 numpy
-yfinance
+scipy
 scikit-learn
 statsmodels
 matplotlib
+yfinance
+
+# QuantTerminal
+streamlit>=1.32
+plotly
